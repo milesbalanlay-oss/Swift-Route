@@ -73,6 +73,9 @@
     "transform": {
       "^.+\\.(t|j)s$": "ts-jest"
     },
+    "moduleNameMapper": {
+      "^pocketbase$": "<rootDir>/node_modules/pocketbase/dist/pocketbase.cjs.js"
+    },
     "collectCoverageFrom": [
       "**/*.(t|j)s"
     ],
