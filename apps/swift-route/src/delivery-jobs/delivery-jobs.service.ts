@@ -31,9 +31,8 @@ export class DeliveryJobsService {
 
     return (
       await this.pb.collection('delivery_jobs').getFullList({
-        filter: filters.join(' && '),
+        ...(filters.length > 0 && { filter: filters.join(' && ') }),
         expand: EXPAND,
-        sort: '-created',
       })
     ).map(mapRecord);
   }
@@ -48,7 +47,6 @@ export class DeliveryJobsService {
       await this.pb.collection('delivery_jobs').getFullList({
         filter: filters.join(' && '),
         expand: EXPAND,
-        sort: '-created',
       })
     ).map(mapRecord);
   }
