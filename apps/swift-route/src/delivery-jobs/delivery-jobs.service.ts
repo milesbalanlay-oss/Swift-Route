@@ -5,7 +5,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import PocketBase, { ClientResponseError } from 'pocketbase';
+import PocketBase from 'pocketbase';
 import { DeliveryStatus } from '@swift-route/types';
 import type { UUID } from 'crypto';
 import { PB_CLIENT } from '../database/pocketbase.provider';
@@ -60,7 +60,7 @@ export class DeliveryJobsService {
         .getOne(id, { expand: EXPAND });
       return mapRecord(record);
     } catch (err) {
-      if (err instanceof ClientResponseError && err.status === 404) {
+      if ((err as any)?.status === 404) {
         throw deliveryJobNotFoundException(id);
       }
       throw err;
