@@ -103,6 +103,28 @@ importers:
         specifier: ^8.20.0
         version: 8.59.0(eslint@9.39.4)(typescript@5.9.3)
 
+  apps/database:
+    dependencies:
+      '@swift-route/seed-data':
+        specifier: workspace:*
+        version: link:../../packages/seed-data
+      '@swift-route/types':
+        specifier: workspace:*
+        version: link:../../packages/types
+      pocketbase:
+        specifier: ^0.25.2
+        version: 0.25.2
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.12.2
+      tsx:
+        specifier: ^4.21.0
+        version: 4.21.0
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+
   apps/swift-app:
     dependencies:
       '@expo/vector-icons':
@@ -5822,6 +5844,9 @@ packages:
   pngjs@3.4.0:
     resolution: {integrity: sha512-NCrCHhWmnQklfH4MtJMRjZ2a8c80qXeMlQMv2uVp9ISJMTt562SbGd6n2oq0PaPgKm7Z6pL9E2UlLIhC+SHL3w==}
     engines: {node: '>=4.0.0'}
+
+  pocketbase@0.25.2:
+    resolution: {integrity: sha512-ONZl1+qHJMnhR2uacBlBJ90lm7njtL/zy0606+1ROfK9hSL4LRBRc8r89rMcNRzPzRqCNyoFTh2Qg/lYXdEC1w==}
 
   possible-typed-array-names@1.1.0:
     resolution: {integrity: sha512-/+5VFTchJDoVj3bhoqi6UeymcD00DAwb1nJwamzPvHEszJ4FpF6SNNbUbOS8yI56qHzdV8eK0qEfOSiodkTdxg==}
@@ -15515,6 +15540,8 @@ snapshots:
   pluralize@8.0.0: {}
 
   pngjs@3.4.0: {}
+
+  pocketbase@0.25.2: {}
 
   possible-typed-array-names@1.1.0: {}
 

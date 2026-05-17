@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "esModuleInterop": true,
+    "target": "ES2023",
+    "skipLibCheck": true,
+    "strictNullChecks": true,
+    "noImplicitAny": false,
+    "paths": {
+      "@swift-route/types": ["../../packages/types/src/index.ts"],
+      "@swift-route/seed-data": ["../../packages/seed-data/src/index.ts"]
+    }
+  }
+}
