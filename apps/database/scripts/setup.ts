@@ -8,7 +8,7 @@ async function setup(): Promise<void> {
   const pb = new PocketBase(PB_URL);
 
   console.log(`Connecting to PocketBase at ${PB_URL}...`);
-  await pb.admins.authWithPassword(PB_ADMIN_EMAIL, PB_ADMIN_PASSWORD);
+  await pb.collection('_superusers').authWithPassword(PB_ADMIN_EMAIL, PB_ADMIN_PASSWORD);
   console.log("Authenticated as admin.");
 
   const existing = await pb.collections.getFullList();
