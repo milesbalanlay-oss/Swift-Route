@@ -26,10 +26,10 @@ Always use **pnpm**. The workspace is defined in `pnpm-workspace.yaml` with hois
 PocketBase SQLite backend. The binary is downloaded on first run; data persists in `apps/database/pb_data/` (gitignored).
 
 ```bash
-pnpm start:db                                  # download binary if missing, start PocketBase on :8090
-pnpm --filter @swift-route/database setup      # create collections (idempotent)
-pnpm --filter @swift-route/database seed       # populate fixture records (skips if data exists)
-pnpm --filter @swift-route/database download   # download binary only
+pnpm start:db                                       # download binary if missing, start PocketBase on :8090
+pnpm --filter @swift-route/database run setup      # create collections (idempotent)
+pnpm --filter @swift-route/database run seed       # populate fixture records (skips if data exists)
+pnpm --filter @swift-route/database run download   # download binary only
 ```
 
 The binary download (`scripts/download.ts`) detects the current OS/arch at runtime and fetches the correct release from GitHub. Override the version with `POCKETBASE_VERSION` env var (default: `0.25.2`).
