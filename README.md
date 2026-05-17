@@ -1,6 +1,17 @@
-# SwiftRoute — Full Stack Developer Case Study
+# Swift Route
 
-SwiftRoute is a fictional last-mile logistics platform built as a take-home technical assessment. Couriers use a mobile app to manage their assigned delivery jobs throughout the day — picking up parcels, marking them in-transit, and confirming delivery.
+Swift Route is a fictional last-mile logistics platform built to practice **monorepo-based full-stack development** using a single language (TypeScript/JavaScript) across all layers of the stack, and **test-driven development** following industry-standard patterns.
+
+Couriers use a mobile app to manage their assigned delivery jobs throughout the day — picking up parcels, marking them in-transit, and confirming delivery.
+
+---
+
+## Goals
+
+- Practice full-stack development across backend, mobile, and database layers in a single monorepo using only TypeScript/JavaScript
+- Apply TDD discipline: write tests first, implement to make them pass, keep tests isolated and deterministic
+- Share types and seed data across apps via workspace packages to avoid duplication and drift
+- Model a realistic state machine and domain boundary that mirrors production-grade patterns
 
 ---
 
@@ -47,9 +58,7 @@ Exports `COURIER_IDS`, `JOB_IDS`, `courierStore`, `deliveryNotesStore`, and `del
 
 ---
 
-## What Was Built
-
-### Part 1 — Backend (NestJS) ✅
+## Backend (NestJS)
 
 A NestJS REST API backed by a PocketBase SQLite database. Data is persisted across restarts; the three-courier seed fixture is loaded into PocketBase on first run via `pnpm --filter @swift-route/database seed`.
 
@@ -92,9 +101,11 @@ Any invalid transition (e.g. skipping a step, reversing, or updating a delivered
 
 Tests use a `NestJS TestingModule` with a mock `PB_CLIENT` provider backed by an in-memory store — each test gets a fresh store via `beforeEach`, so tests are fully isolated.
 
-### Part 2 — Mobile (React Native / Expo) ✅
+---
 
-The mobile app (`apps/swift-app`) is built with Expo SDK 54, Expo Router, and Tamagui. Both courier-facing screens are fully implemented and tested.
+## Mobile App (React Native / Expo)
+
+Built with Expo SDK 54, Expo Router, and Tamagui. Both courier-facing screens are fully implemented and tested.
 
 **My Jobs screen** (`app/index.tsx`):
 - Lists all delivery jobs for the active courier with colour-coded status badges (assigned = blue, in-transit = orange, delivered = green)
@@ -130,7 +141,9 @@ Test conventions:
 - Tamagui components are shimmed with plain `View`/`React.createElement` in `jest.mock("tamagui", ...)`
 - `UNSAFE_getByProps({ id: "..." })` locates elements because shimmed Tamagui components don't support `testID`
 
-### Part 3 — Database (PocketBase) ✅
+---
+
+## Database (PocketBase)
 
 `apps/database` is a lightweight workspace app that manages the PocketBase SQLite instance backing the NestJS API.
 
@@ -187,7 +200,7 @@ Tamagui was chosen for its layout primitives — `YStack`, `XStack`, `Button`, `
 
 ---
 
-## What I'd change or prioritise with more time
+## Areas for Improvement
 
 #### React Query for data fetching + built-in network retry
 Replace `useDeliveryJobs` and `useDeliveryJob` with React Query hooks that wrap the existing service class — the service class stays, since it cleanly organises network requests per feature.
@@ -214,31 +227,7 @@ Targeted fixes:
 Beyond that, swapping `FlatList` for **FlashList** (Shopify's recycler-based replacement) would give a significant frame-rate improvement on long lists without requiring changes to the card components themselves.
 
 #### Accessibility
-Most interactive elements — cards, the action button, the avatar switcher — have no `accessibilityLabel` or `accessibilityRole`. The status badge is already text not color-only which is good, but the delivered button doesn't announce its `disabled` state to screen readers. This is a legal requirement in many markets and straightforward to implement, albeit time consuming.
-
----
-
-## AI — Where it helped and where I made deliberate choices
-
-### Monorepo and shared packages
-
-Going with a monorepo was a choice I made from the start, with the goal of being able to share types and test data between the backend and mobile app in a structured way.
-
-I started by defining the types on the backend side, then worked with Claude to extract them into a proper workspace package under `packages/` (`@swift-route/types`), wire up the imports in both apps, and resolve the TypeScript compilation errors that came up along the way. The structure was my decision; Claude helped me execute it without it becoming a rabbit hole.
-
-Having seen how that pattern worked, I independently applied it a second time for the seed data — migrating the virtual in-memory stores from the backend into `@swift-route/seed-data`, making the same fixture data available to mobile tests without duplication. The structure and approach were entirely my own at that point; Claude helped me understand the pattern initially.
-
-### PocketBase integration
-
-The decision to add PocketBase as a persistence layer was mine — the goal was to replace the in-memory store with something that survives restarts without pulling in a full Postgres + ORM stack. Claude planned and executed the implementation: the `apps/database` workspace app with binary download and arch detection, collection schema scripts, seed migration, the NestJS `DatabaseModule` with a singleton PocketBase client, and updating the service and tests. The architectural choice (PocketBase over alternatives) was my call; Claude handled the implementation end-to-end given the spec.
-
-### Jest + React Native Testing Library issues with Tamagui & Expo
-
-The hard part was tooling friction: Tamagui components don't work out of the box in a Jest environment, and Expo Router adds its own layer of mocking complexity.
-
-Claude had a significant hand in resolving those errors — working out the right Tamagui shim shape (replacing components with plain `View`/`React.createElement` wrappers), and sorting out the `UNSAFE_getByProps` pattern as a workaround for the missing `testID` support on shimmed components.
-
-The testing strategies were mine but debugging was very much a collaboration.
+Most interactive elements — cards, the action button, the avatar switcher — have no `accessibilityLabel` or `accessibilityRole`. The status badge is already text not color-only which is good, but the delivered button doesn't announce its `disabled` state to screen readers.
 
 ---
 

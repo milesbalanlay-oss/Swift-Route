@@ -1,50 +1,49 @@
-# Welcome to your Expo app 👋
+# Swift App — Expo / React Native
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+This is the mobile app component of [Swift Route](../../README.md), a fictional logistics platform built to practice full-stack TypeScript development in a monorepo and test-driven development following industry standards.
 
-## Get started
+Couriers use this app to view and manage their assigned delivery jobs — checking statuses, advancing jobs through the delivery state machine, and reviewing job details.
 
-1. Install dependencies
+## Stack
 
-   ```bash
-   npm install
-   ```
+- **Expo SDK 54** + **React Native 0.81**
+- **Expo Router** — file-based routing
+- **Tamagui** — UI component primitives
+- **Zustand** — client state management
+- **Axios** — HTTP client
+- **Jest** + **React Native Testing Library** — unit and component tests
 
-2. Start the app
+## Screens
 
-   ```bash
-   npx expo start
-   ```
+| File | Screen |
+|------|--------|
+| `app/index.tsx` | My Jobs — courier's job list with status badges, pull-to-refresh, skeleton loading, and courier switcher |
+| `app/delivery-job/[id].tsx` | Job Detail — job info, delivery notes, and action button to advance status with optimistic update and rollback |
 
-In the output, you'll find options to open the app in a
+## Running the App
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+From the repo root, ensure PocketBase and the NestJS backend are running first (see the [top-level README](../../README.md)).
 
 ```bash
-npm run reset-project
+# From apps/swift-app
+pnpm start        # Expo dev server (press i / a / w for iOS / Android / web)
+pnpm ios          # iOS simulator
+pnpm android      # Android emulator
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+## Running Tests
 
-## Learn more
+```bash
+# One-shot run (from repo root)
+pnpm --filter ./apps/swift-app test -- --watchAll=false
 
-To learn more about developing your project with Expo, look at the following resources:
+# Single test file
+pnpm --filter ./apps/swift-app test -- --watchAll=false apps/swift-app/app/delivery-job/__tests__/\[id\].test.tsx
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+Tests cover hooks (`useDeliveryJobs`, `useUpdateDeliveryStatus`), the Zustand store (optimistic update and rollback), and the Job Detail screen component lifecycle.
 
-## Join the community
+## Path Aliases
 
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+- `@/` — maps to the `apps/swift-app/` root
+- `@swift-route/types` and `@swift-route/seed-data` — resolved via Metro config watching the monorepo root
