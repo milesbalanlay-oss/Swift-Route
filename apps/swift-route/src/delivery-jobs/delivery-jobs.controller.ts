@@ -43,7 +43,7 @@ export class DeliveryJobsController {
 
   @Get('/all')
   async findAll(
-    @Query('courierId', ParseUUIDPipe) courierId: UUID,
+    @Query('courierId', new ParseUUIDPipe({ optional: true })) courierId: UUID,
     @Query('status') status?: DeliveryStatus,
   ) {
     return this.deliveryJobsService.findAll(courierId, status);
