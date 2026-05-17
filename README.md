@@ -6,13 +6,14 @@ SwiftRoute is a fictional last-mile logistics platform built as a take-home tech
 
 ## Monorepo Structure
 
-This is a **pnpm monorepo** with two apps and two shared packages:
+This is a **pnpm monorepo** with three apps and two shared packages:
 
 ```
 swift-route/
 ├── apps/
 │   ├── swift-route/     # NestJS 11 backend API
-│   └── swift-app/       # Expo / React Native mobile app (Expo SDK 54)
+│   ├── swift-app/       # Expo / React Native mobile app (Expo SDK 54)
+│   └── database/        # PocketBase SQLite database (setup, seed, start scripts)
 └── packages/
     ├── types/           # Shared TypeScript types (@swift-route/types)
     └── seed-data/       # Shared seed data and ID constants (@swift-route/seed-data)
@@ -38,9 +39,9 @@ type DeliveryJob  = { id, createdAt, updatedAt, pickupAddress, dropoffAddress,
 
 ### Shared Seed Data (`packages/seed-data`)
 
-Package name: `@swift-route/seed-data`. Built with TypeScript to `dist/` and consumed as a workspace package.
+Package name: `@swift-route/seed-data`. No build step — imported directly from source.
 
-Exports `COURIER_IDS`, `JOB_IDS`, `courierStore`, `deliveryNotesStore`, and `deliveryJobsStore`. Both the backend in-memory store and mobile tests import from here to guarantee consistent fixtures across the entire monorepo.
+Exports `COURIER_IDS`, `JOB_IDS`, `courierStore`, `deliveryNotesStore`, and `deliveryJobsStore`. The database seed script and mobile tests import from here to guarantee consistent fixtures across the monorepo.
 
 `JOB_IDS.ian` is a non-existent ID reserved for 404 test cases.
 
@@ -50,7 +51,7 @@ Exports `COURIER_IDS`, `JOB_IDS`, `courierStore`, `deliveryNotesStore`, and `del
 
 ### Part 1 — Backend (NestJS) ✅
 
-A NestJS REST API serving delivery job data from an in-memory store. No database — seed data is loaded on startup across three couriers.
+A NestJS REST API backed by a PocketBase SQLite database. Data is persisted across restarts; the three-courier seed fixture is loaded into PocketBase on first run via `pnpm --filter @swift-route/database seed`.
 
 **Endpoints** (all under `/delivery-jobs`):
 
@@ -63,7 +64,7 @@ A NestJS REST API serving delivery job data from an in-memory store. No database
 | `PUT` | `/delivery-jobs/:id` | Full replace |
 | `PATCH` | `/delivery-jobs/:id` | Partial update |
 | `PATCH` | `/delivery-jobs/:id/status` | Advance status — enforces state machine |
-| `DELETE` | `/delivery-jobs/:id` | Delete job (204) |
+| `DELETE` | `/delivery-jobs/:id` | Delete job and cascade-delete its notes (204) |
 
 **Status state machine** enforces a strict one-way transition:
 
@@ -75,15 +76,13 @@ Any invalid transition (e.g. skipping a step, reversing, or updating a delivered
 
 **Seed data** — 9 jobs across 3 couriers, each covering all three statuses:
 
-| Courier | IDs |
-|---------|-----|
+| Courier | Keys |
+|---------|------|
 | Jeon Jung-kook | `jk_assigned`, `jk_inTransit`, `jk_delivered` |
 | Sophia Laforteza | `sophia_assigned`, `sophia_inTransit`, `sophia_delivered` |
 | Christopher Bang | `chris_assigned`, `chris_inTransit`, `chris_delivered` |
 
-`JOB_IDS.ian` is a non-existent ID reserved for 404 test cases.
-
-**DTO pattern** — each operation uses an `*Input` type (snake_case, matches API body) and a `*Model` class (implements `DeliveryJob`, transforms to camelCase domain shape). The model constructor handles all transformation — e.g. converting `courier: string` → `{ id: UUID, name: string }`.
+**DTO pattern** — each operation uses an `*Input` type (snake_case, matches API body) and a `*Model` class (implements `DeliveryJob`, transforms to camelCase domain shape). The model constructor handles all transformation — e.g. converting `courier: string` → `{ id, name }`.
 
 **Tests** cover the three required test groups:
 
@@ -91,7 +90,7 @@ Any invalid transition (e.g. skipping a step, reversing, or updating a delivered
 2. Status transitions — all valid transitions and invalid ones including reversals and updating a delivered job
 3. `GET /delivery-jobs/:id` — returns the correct job; returns 404 for an unknown ID
 
-Tests use real `NestJS TestingModule` instances with the real service — no mocks. Status-transition tests are stateful and ordered within a `describe` block, relying on Jest's sequential execution to carry in-memory state across `it()` calls.
+Tests use a `NestJS TestingModule` with a mock `PB_CLIENT` provider backed by an in-memory store — each test gets a fresh store via `beforeEach`, so tests are fully isolated.
 
 ### Part 2 — Mobile (React Native / Expo) ✅
 
@@ -108,8 +107,7 @@ The mobile app (`apps/swift-app`) is built with Expo SDK 54, Expo Router, and Ta
 **Job Detail screen** (`app/delivery-job/[id].tsx`):
 - Displays status badge, package type (with emoji icon), pickup/dropoff addresses, delivery notes, and timestamps
 - A sticky bottom action button advances the job through the state machine (`assigned → in-transit → delivered`) and is permanently disabled once delivered
-- Optimistic update: the store is patched immediately; a 3-second simulated network delay lets the loading/spinner state be visible before the real API call is fired
-- On API failure, the store is rolled back to the previous snapshot and an error toast is shown via `@tamagui/toast/v2`
+- Optimistic update: the store is patched immediately, the real `PATCH /delivery-jobs/:id/status` call is fired, and on failure the store is rolled back to the previous snapshot and an error toast is shown via `@tamagui/toast/v2`
 
 **State management** — Zustand `useDeliveryJobsStore`:
 - `jobs`, `prevJobs`, `loading`, `error` fields
@@ -120,7 +118,7 @@ The mobile app (`apps/swift-app`) is built with Expo SDK 54, Expo Router, and Ta
 **Hooks**:
 - `useDeliveryJobs(courierId)` — fetches jobs on mount and on `courierId` change, exposes `refetch`
 - `useDeliveryJob(id)` — selects a single job from the store by ID
-- `useUpdateDeliveryStatus()` — orchestrates the optimistic update, simulated delay, API call, and rollback
+- `useUpdateDeliveryStatus()` — orchestrates the optimistic update, API call, and rollback
 
 **Tests** cover four areas:
 
@@ -131,7 +129,22 @@ The mobile app (`apps/swift-app`) is built with Expo SDK 54, Expo Router, and Ta
 Test conventions:
 - Tamagui components are shimmed with plain `View`/`React.createElement` in `jest.mock("tamagui", ...)`
 - `UNSAFE_getByProps({ id: "..." })` locates elements because shimmed Tamagui components don't support `testID`
-- `useUpdateDeliveryStatus` has a 3-second simulated network delay; tests use `jest.useFakeTimers()` and `act(() => jest.advanceTimersByTime(3000))` to advance past it (marked with `TODO` comments to remove once the delay is dropped)
+
+### Part 3 — Database (PocketBase) ✅
+
+`apps/database` is a lightweight workspace app that manages the PocketBase SQLite instance backing the NestJS API.
+
+**Scripts** (run from repo root):
+
+| Script | What it does |
+|--------|-------------|
+| `pnpm start:db` | Downloads the PocketBase binary if missing, then starts it on `:8090` |
+| `pnpm --filter @swift-route/database setup` | Creates the three collections (idempotent) |
+| `pnpm --filter @swift-route/database seed` | Inserts the nine fixture jobs and their notes (skips if data already exists) |
+
+The binary download detects the host OS and architecture at runtime (supports macOS arm64/amd64, Linux amd64/arm64, Windows amd64) and fetches the matching release from GitHub.
+
+**Collections**: `couriers`, `delivery_jobs` (with `courier` relation), `delivery_notes` (with `delivery_job` cascade-delete relation).
 
 ---
 
@@ -161,7 +174,7 @@ Zustand's flat, selector-based subscriptions made it straightforward to isolate 
 ### How optimistic updates and rollback are handled
 
 - Courier taps the action button → `advanceJobStatus(id, nextStatus)` immediately snapshots `jobs` into `prevJobs` and patches the job in the list → UI reflects the new status instantly
-- A simulated 3-second network delay fires, then the real `PATCH /delivery-jobs/:id/status` call is made
+- The real `PATCH /delivery-jobs/:id/status` call is made
 - **Happy path**: API succeeds → `setLoading(false)`, update is committed
 - **Error path**: API throws → `revertJobStatus(errorMessage)` restores `jobs` from `prevJobs`, clears the snapshot, sets `error` → error toast is shown and the button re-enables
 
@@ -198,13 +211,10 @@ Targeted fixes:
 - `useCallback` on the handler
 - Zustand `useShallow` selector so the list only re-renders when `jobs` actually changes, and `getItemLayout` if card heights are fixed
 
-Beyond that, swapping `FlatList` for **FlashList** is also another option (Shopify's recycler-based replacement) would give a significant frame-rate improvement on long lists without requiring changes to the card components themselves.
+Beyond that, swapping `FlatList` for **FlashList** (Shopify's recycler-based replacement) would give a significant frame-rate improvement on long lists without requiring changes to the card components themselves.
 
 #### Accessibility
 Most interactive elements — cards, the action button, the avatar switcher — have no `accessibilityLabel` or `accessibilityRole`. The status badge is already text not color-only which is good, but the delivered button doesn't announce its `disabled` state to screen readers. This is a legal requirement in many markets and straightforward to implement, albeit time consuming.
-
-#### Remove the simulated 3-second delay
-Exists only to make the spinner visible during development. Real network latency makes it unnecessary, and the test `TODO` comments can be cleaned up at the same time.
 
 ---
 
@@ -218,6 +228,10 @@ I started by defining the types on the backend side, then worked with Claude to 
 
 Having seen how that pattern worked, I independently applied it a second time for the seed data — migrating the virtual in-memory stores from the backend into `@swift-route/seed-data`, making the same fixture data available to mobile tests without duplication. The structure and approach were entirely my own at that point; Claude helped me understand the pattern initially.
 
+### PocketBase integration
+
+The decision to add PocketBase as a persistence layer was mine — the goal was to replace the in-memory store with something that survives restarts without pulling in a full Postgres + ORM stack. Claude planned and executed the implementation: the `apps/database` workspace app with binary download and arch detection, collection schema scripts, seed migration, the NestJS `DatabaseModule` with a singleton PocketBase client, and updating the service and tests. The architectural choice (PocketBase over alternatives) was my call; Claude handled the implementation end-to-end given the spec.
+
 ### Jest + React Native Testing Library issues with Tamagui & Expo
 
 The hard part was tooling friction: Tamagui components don't work out of the box in a Jest environment, and Expo Router adds its own layer of mocking complexity.
@@ -230,16 +244,37 @@ The testing strategies were mine but debugging was very much a collaboration.
 
 ## Getting Started
 
-**Prerequisites:** Node.js 20+, pnpm 9+
+**Prerequisites:** Node.js 22+, pnpm 9+
 
 ```bash
 pnpm install
 ```
 
+### Database (PocketBase)
+
+```bash
+# Start PocketBase on http://127.0.0.1:8090
+pnpm start:db
+
+# First run only:
+# 1. Open http://127.0.0.1:8090/_/ and create an admin account
+# 2. Create collections
+pnpm --filter @swift-route/database setup
+# 3. Insert fixture data
+pnpm --filter @swift-route/database seed
+```
+
+Create `apps/swift-route/.env` with your admin credentials:
+```
+PB_URL=http://127.0.0.1:8090
+PB_ADMIN_EMAIL=admin@swiftroute.local
+PB_ADMIN_PASSWORD=changeme123
+```
+
 ### Backend
 
 ```bash
-# Development (watch mode)
+# Development (watch mode) — requires PocketBase to be running
 pnpm start:dev
 
 # Production build
