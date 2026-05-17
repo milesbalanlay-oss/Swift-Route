@@ -11,6 +11,14 @@ export const PocketbaseProvider = {
 
     const pb = new PocketBase(url);
     await pb.collection('_superusers').authWithPassword(email, password);
+
+    pb.beforeSend = async (reqUrl, options) => {
+      if (!pb.authStore.isValid) {
+        await pb.collection('_superusers').authWithPassword(email, password);
+      }
+      return { url: reqUrl, options };
+    };
+
     return pb;
   },
 };
